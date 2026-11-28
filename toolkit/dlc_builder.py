@@ -283,6 +283,25 @@ def write_stfs(files: dict[str, bytes], out_path, display: str, description: str
     return p
 
 
+def _bad_member(z) -> str | None:
+    """The first member of a zip that fails its CRC, or None. Zips of the game itself use Xbox LZX, which `zipfile` cannot read: those are checked with xlzx."""
+    try:
+        return z.testzip()
+    except NotImplementedError:
+        import zlib
+        import xlzx
+        for info in z.infolist():
+            if info.is_dir():
+                continue
+            try:
+                data = xlzx.read_member(z, info.filename)
+            except Exception:  # noqa: BLE001
+                return info.filename
+            if (zlib.crc32(data) & 0xFFFFFFFF) != info.CRC:
+                return info.filename
+        return None
+
+
 def verify_folder(folder, *, allow_no_database: bool = False) -> list[str]:
     """Offline checks of a built package folder. Returns a list of problems (empty = looks right). This does not run the game.
     allow_no_database=True accepts a package that only carries priority files (no merge database, no execute.sql)."""
@@ -292,7 +311,7 @@ def verify_folder(folder, *, allow_no_database: bool = False) -> list[str]:
     if pkg.offer is None:
         problems.append("no Media/<offer>.puboffer")
     for n, z in pkg.zips.items():
-        bad = z.testzip()
+        bad = _bad_member(z)
         if bad:
             problems.append(f"{n}: bad member {bad}")
         low = [m.lower() for m in z.namelist()]

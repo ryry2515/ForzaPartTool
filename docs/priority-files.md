@@ -55,7 +55,9 @@ This builds a pack with one visible change: the controller **A button** icon of 
 
 ## In the tool
 
-Not in the window yet; the command line is the only way for now. The window's existing exports are unchanged (they still use `_pri_99`).
+**In the window (2.5.0):** import a **base-game** car, edit it, open the File tab, and in *Export as DLC* tick *Overwrite the base-game car with priority files (experimental)*. The edited car ZIP is packaged at its game path (`media/cars/<car>.zip`) in a `<offer>_pri_100001` folder, with no database change, so the original car is replaced by path instead of a new car being added. Not seen working in the game yet for car ZIPs (see "What is not known" above: the game mounts its car zips with directory positions from `zipmanifest.xml`). The other exports are unchanged (they still use `_pri_99`).
+
+The command line (any file, not only cars):
 
 The Windows program has the same tool built in. It is a windowed program, so start it from a command prompt in its folder:
 

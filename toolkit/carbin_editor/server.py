@@ -1273,6 +1273,50 @@ def do_clone(a):
     return out
 
 
+def do_priority(a):
+    """Overwrite the open base-game car with priority files: the edited car ZIP, at its game path, in a `<offer>_pri_100001` folder (experimental)."""
+    need_loaded()
+    if not S.origin or S.origin['source'] != 'game':
+        raise ValueError('Priority files replace a base-game car: import the car from the base game (Cars tab) first')
+    formats = a.get('formats', ['xenia'])
+    if not isinstance(formats, list) or not formats or any(f not in ('xenia', 'stfs') for f in formats):
+        raise ValueError("Choose Xenia folder and/or console STFS as an export format")
+    replacements = car_replacements()
+    archive = origin_zip()
+    game_path = dlcb.clean_game_path(S.origin['archive'])
+    root = Path(a['out_dir']).expanduser().resolve()
+    offer = int(a['offer'])
+    package_name = dlcb.package_name(offer)
+    targets = ([root / 'xenia' / package_name, root / 'xenia' / 'Headers' / '00000002' / (package_name + '.header')] if 'xenia' in formats else [])
+    if 'stfs' in formats:
+        targets.append(root / 'console' / package_name)
+    for target in targets:
+        if target.exists():
+            raise FileExistsError(f'Export already exists: {target}. Choose a new offer number or output folder.')
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=root, prefix='.fh1-priority-') as temporary:
+        copy = Path(temporary) / Path(game_path).name
+        archive.fp.seek(0)
+        with copy.open('wb') as stream:
+            shutil.copyfileobj(archive.fp, stream, 1024 * 1024)
+        cl.replace_zip_members(copy, replacements, backup=False)
+        blob = copy.read_bytes()
+    files = dlcb.build_priority_files(offer, {game_path: blob})
+    display = (a.get('display_name') or '').strip() or f"{Path(game_path).stem} (priority files)"
+    out = {'mode': 'priority', 'game_path': game_path, 'files': len(files), 'edited': sorted(replacements), 'problems': []}
+    if 'xenia' in formats:
+        folder = dlcb.write_xenia_folder(files, str(root), offer, display)
+        out.update({'folder': str(folder), 'header': str(root / 'xenia' / 'Headers' / '00000002' / (folder.name + '.header')),
+                    'problems': dlcb.verify_folder(folder, allow_no_database=True)})
+    if 'stfs' in formats:
+        out['stfs'] = str(dlcb.write_stfs(files, root / 'console' / package_name, display, f'{game_path}: priority files'))
+    remembered = str(root)
+    S.export_dirs = [folder for folder in S.export_dirs if folder != remembered] + [remembered]
+    S.output_dir = remembered
+    save_settings()
+    return out
+
+
 def do_replace(a):
     """Replace the open car in place: the same Data_Car id, MediaName = the new folder name, the database change as a plain-text SQL file (execute.sql)."""
     media, pkg, files = _clone_inputs(a)
@@ -1667,6 +1711,9 @@ class Handler(BaseHTTPRequestHandler):
                     need_loaded()
                     res = do_clone(json.loads(body))
                     return self._json(res, 409 if "error" in res else 200)
+                if u.path == "/api/priority":
+                    need_loaded()
+                    return self._json(do_priority(json.loads(body)))
                 if u.path == "/api/replace":
                     need_loaded()
                     res = do_replace(json.loads(body))
