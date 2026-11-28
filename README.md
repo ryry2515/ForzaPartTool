@@ -5,7 +5,7 @@
 <p align="center">A Windows desktop app for editing the cars of <b>Forza Horizon 1</b> (Xbox 360, on Xenia or a modded console).<br>
 3D model viewer, part editing, custom models and DLC export, plus Python libraries for the game's file formats.</p>
 
-<p align="center"><img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4"> <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab"> <img alt="License" src="https://img.shields.io/badge/license-MIT-green"></p>
+<p align="center"><img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4"> <img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776ab"> <img alt="License" src="https://img.shields.io/badge/license-MIT-green"> <a href="https://github.com/ryry2515/ForzaPartTool/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/ryry2515/ForzaPartTool/actions/workflows/tests.yml/badge.svg"></a></p>
 
 <p align="center"><a href="#features">Features</a> · <a href="#file-formats">File formats</a> · <a href="#getting-started">Getting started</a> · <a href="#building-from-source">Building</a> · <a href="#known-limitations">Limitations</a></p>
 
