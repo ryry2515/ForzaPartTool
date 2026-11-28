@@ -1,6 +1,9 @@
-ForzaPartTool 2.4.2
+ForzaPartTool 2.5.0
 
-What is new in 2.4.2:
+What is new in 2.5.0:
+- NEW: overwrite a base-game car with priority files, from the window. Import a base-game car, edit it, File tab > Export as DLC, tick "Overwrite the base-game car with priority files (experimental)". The edited car ZIP is packaged at its game path in a _pri_100001 folder, with no database change. NOT yet seen in the game: please tell me whether the edited car shows up. The package folder and header go into Xenia's content folder like the other exports; remove them again to undo.
+
+Earlier: what was new in 2.4.2:
 - FIX: "The editor could not start. Failed to resolve Python.Runtime.Loader.Initialize". Windows marks every file of a zip downloaded in a browser as "from the internet" and then refuses to load one of the program's DLLs. The program now removes that mark from its own files when it starts, and if it still cannot start it tells you how to fix it. If you see that error with an older version: right-click the zip, Properties, tick Unblock, then extract it again (or run Get-ChildItem <program folder> -Recurse -File | Unblock-File in PowerShell).
 
 Earlier: what was new in 2.4.1:
