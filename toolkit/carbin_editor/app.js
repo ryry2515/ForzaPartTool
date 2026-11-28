@@ -7,6 +7,7 @@ import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { createWorkflow } from './editor_workflow.js';
 import { previewMaterial, applyTint } from './viewer_materials.mjs';
 import { createPartTools } from './part_tools.mjs';
+import { createCockpitLayer } from './cockpit_layer.mjs';
 import { createPartGizmo } from './part_gizmo.mjs';
 import { SNAP, snapPosition, adjustScale, snapOn, uniformOn } from './gizmo_snap.mjs';
 
@@ -277,12 +278,13 @@ function drawWheels() {
     g.visible = on; world.add(g); wheelGhosts.push(g);
   }
 }
-let cockpitGroup = null;
-function clearCockpit() { if (cockpitGroup) { overlay.remove(cockpitGroup); cockpitGroup.traverse(o => o.geometry && o.geometry.dispose()); cockpitGroup = null; } st.cockpit = null; }
+const cockpitLayer = createCockpitLayer(overlay);
+function clearCockpit() { cockpitLayer.clear(); st.cockpit = null; }
 async function loadCockpit(generation) {
   let info = null;
   try { info = await api('/api/cockpit_info'); } catch (e) { return; }
-  if (!info?.has || generation !== st.viewGeneration) return;
+  if (generation !== st.viewGeneration) return;
+  if (!info?.has) { clearCockpit(); return; }
   const parts = info.sections, loaded = [];
   let next = 0;
   const worker = async () => {
@@ -293,15 +295,16 @@ async function loadCockpit(generation) {
   };
   await Promise.all([worker(), worker(), worker()]);
   if (generation !== st.viewGeneration) { for (const g of loaded) g.traverse(o => o.geometry && o.geometry.dispose()); return; }
+  if (!loaded.length) { clearCockpit(); return; }
   const group = new THREE.Group();
-  if (!loaded.length) return;
   const best = Math.min(...loaded.flatMap(g => g.children.map(m => m.userData.lod)));          // the sharpest level of detail only
   for (const g of loaded) { for (const m of [...g.children]) if (m.userData.lod !== best) { g.remove(m); m.geometry.dispose(); } group.add(g); }
-  overlay.add(group); cockpitGroup = group;
+  cockpitLayer.show(group);
   st.cockpit = { replaces: new Set(info.replaces) };
   applyVisibility();
 }
 function drawCockpit(opts) {
+  const cockpitGroup = cockpitLayer.group;
   if (!cockpitGroup) return;
   cockpitGroup.visible = opts.cockpit;
   if (!opts.cockpit) return;
