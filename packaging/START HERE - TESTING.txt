@@ -1,6 +1,11 @@
-ForzaPartTool 2.4.0
+ForzaPartTool 2.4.1
 
-What is new in 2.4.0:
+What is new in 2.4.1:
+- FIX: shading after importing a model or making a new part. The tool wrote the baked lighting of every imported vertex from one average fit by surface direction, which lost the car's own shading: the stock parts of a car looked washed out or flat after a Replace or Merge (even with an unchanged model), and a new part got a generic guess. Now a vertex that lies on the car's own geometry keeps exactly that vertex's baked lighting (same place, same level of detail, same material, the replaced part's own vertices first), and a vertex on new geometry takes its lighting from the nearby surfaces that face the same way. The average fit is only the last fallback. Measured on a stock model: the average error of the four lighting bytes went from 62 (of 255) to 0.5; a rebuilt Audi RS4 front bumper shows 0 error against the original (it was 45). Checked in the game on an Audi RS4 test pair: the old tool's bumper looked too light, the fixed tool's looked like the original.
+- If you imported a model with an earlier version and the stock parts look wrong, import it again with this version.
+- NOT yet seen in the game for a whole-car import: please tell me how the stock parts look after Replace or Merge.
+
+Earlier: what was new in 2.4.0:
 - NEW: Priority files, from the command line (not in the window yet). ForzaPartTool.exe --priority-pack packages files that replace base-game files by path, in a folder named <offer>_pri_100001. In an emulator log, such a folder was asked for a file BEFORE the base game, and the _pri_99 folders of ordinary car packs AFTER it (and only when the base game lacks the file). So a _pri_99 folder can only add files, while a _pri_100001 folder is the kind that can replace them. Open a command prompt in the program folder and run: ForzaPartTool.exe --priority-pack --help
 - One-file test: ForzaPartTool.exe --priority-pack --offer 935710 --name "Priority A-button test" --out <folder> --test-pack "<extracted game folder>" builds a pack that inverts the colours of the controller A button icon in the menus. Close Xenia, copy the package and its header into Xenia's content folder, open a menu: an inverted icon means the game reads priority files for UI textures.
 - NOT yet seen in the game: whether a replacement is used for each kind of file (UI textures, XML settings, car files), the lowest number that beats the base game, and car zips (the game mounts them with directory positions read from its zipmanifest.xml). Please tell me what the test shows.

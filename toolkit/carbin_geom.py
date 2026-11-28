@@ -165,9 +165,15 @@ def _uv_tangents(pos, nrm, uv, tris) -> np.ndarray:
 class SHModel:
     """Linear fit of the 4 baked-lighting bytes of a vertex as a function of its normal, from a carbin's own vertices."""
 
+    EXACT_MM = 3.0          # an imported vertex this close to a donor vertex with the same normal IS that vertex: keep its baked lighting
+    NEAR_M = 0.12           # otherwise (new geometry): lighting is taken from donor surface within this distance with a similar normal
+
     def __init__(self, donor: fc.Carbin):
         X, Y = [], []
-        for s in donor.sections:
+        P, N, O, LD, MT = [], [], [], [], []
+        self._mats: dict[str, int] = {}
+        self.prefer = None      # section index being rebuilt: its own old vertices win over look-alike geometry of other parts (bumper variants)
+        for si_, s in enumerate(donor.sections):
             for pool in (s.lod, s.lod0):
                 if pool.count < 16 or pool.stride < 28:
                     continue
@@ -175,6 +181,30 @@ class SHModel:
                 q = np.ascontiguousarray(v[:, 16:24]).view(">i2").reshape(-1, 4).astype(np.float64) / 32767
                 X.append(fc.quat_normal(q))
                 Y.append(v[:, 24:28].astype(np.float64))
+                O.append(np.full(len(v), si_))
+                lod_of = np.full(len(v), -1, np.int64)
+                mat_of = np.full(len(v), -1, np.int64)
+                for sb in s.subs:                           # which (LOD, material) group each vertex belongs to: the same place can hold several vertices
+                    try:
+                        used = np.unique(sub_triangles(sb, len(v)))
+                    except Exception:
+                        continue
+                    lod_of[used] = sb.lod
+                    mat_of[used] = self._mat_id(sb.name)
+                LD.append(lod_of)
+                MT.append(mat_of)
+                try:
+                    P.append(decode_pool(s, pool).pos)
+                    N.append(X[-1])
+                except Exception:
+                    P.append(np.zeros((len(v), 3)) + 1e9)       # keeps P / X / Y aligned; never matches
+                    N.append(X[-1])
+        self._tree = None
+        if P:
+            from scipy.spatial import cKDTree
+            self._dpos, self._dnrm, self._dsh, self._down = np.vstack(P), np.vstack(N), np.vstack(Y), np.concatenate(O)
+            self._dlod, self._dmat = np.concatenate(LD), np.concatenate(MT)
+            self._tree = cKDTree(self._dpos)
         if X:
             X, Y = np.vstack(X), np.vstack(Y)
             A = np.column_stack([np.ones(len(X)), X])
@@ -182,9 +212,49 @@ class SHModel:
         else:
             self.coef = np.array([[255.0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]])
 
-    def __call__(self, nrm: np.ndarray) -> np.ndarray:
+    def _mat_id(self, name: str) -> int:
+        return self._mats.setdefault(name.lower(), len(self._mats))
+
+    def __call__(self, nrm: np.ndarray, pos: np.ndarray | None = None, lod: int | None = None, mat: str | None = None) -> np.ndarray:
+        """Baked lighting bytes for vertices with normals `nrm`. With world positions `pos`, the car's own lighting is used where it exists:
+        a vertex on top of a donor vertex (same normal) keeps exactly that vertex's bytes (stock parts are not re-lit), a vertex on new
+        geometry blends the donor vertices around it that face the same way; the global fit by normal is only the fallback.
+        (The old fit alone re-lit every imported vertex from its normal, which flattened the stock parts and mis-lit new parts.)"""
         A = np.column_stack([np.ones(len(nrm)), nrm])
-        return np.clip(np.round(A @ self.coef), 0, 255).astype(np.uint8)
+        out = np.clip(np.round(A @ self.coef), 0, 255)
+        if pos is None or self._tree is None or not len(pos):
+            return out.astype(np.uint8)
+        pos = np.asarray(pos, np.float64)
+        nrm = np.asarray(nrm, np.float64)
+        nrm = nrm / np.maximum(np.linalg.norm(nrm, axis=1, keepdims=True), 1e-12)
+        k = 16                                   # look-alike geometry (bumper variants) sits at the same place: look past the duplicates
+        d, idx = self._tree.query(pos, k=k, distance_upper_bound=self.NEAR_M)
+        d, idx = np.asarray(d).reshape(len(pos), k), np.asarray(idx).reshape(len(pos), k)
+        valid = np.isfinite(d)
+        safe = np.where(valid, idx, 0)
+        facing = np.einsum("nkj,nj->nk", self._dnrm[safe], nrm)
+        ok = valid & (facing > 0.6)
+        own = (self._down[safe] == self.prefer) if self.prefer is not None else np.zeros_like(ok)
+        w = np.where(ok, 1.0 / (d + 0.01) * np.maximum(facing, 0) ** 2 * np.where(own, 4.0, 1.0), 0.0)
+        wsum = w.sum(1)
+        blend = np.einsum("nk,nkj->nj", w, self._dsh[safe]) / np.maximum(wsum, 1e-12)[:, None]
+        use = wsum > 0
+        out[use] = np.clip(np.round(blend[use]), 0, 255)
+        # exact: same place and same normal -> that vertex's own bytes
+        # a donor vertex at the same place (within EXACT_MM) IS this vertex, whatever the imported normal says (OBJ import smooths normals at hard
+        # edges): take its bytes. Among coincident donor vertices prefer the rebuilt part's own, then the one whose normal agrees best.
+        coin = valid & (d < self.EXACT_MM / 1000.0)
+        pref = coin & own if own.any() else coin
+        pref = np.where(pref.any(1)[:, None], pref, coin)
+        if lod is not None and mat is not None:                     # same LOD and same material as the piece being written: the very same vertex
+            same = (self._dlod[safe] == lod) & (self._dmat[safe] == self._mats.get(mat.lower(), -2))
+            pref = np.where((pref & same).any(1)[:, None], pref & same, pref)
+        sel = pref
+        score = np.where(sel, facing, -9.0)
+        best = np.argmax(score, axis=1)
+        exact = sel.any(1)
+        out[exact] = self._dsh[safe[np.arange(len(pos)), best]][exact]
+        return out.astype(np.uint8)
 
 
 def encode_vertices(pos, nrm, tan, uv0, uv1, offset, bmax, sh_bytes) -> bytes:
@@ -274,6 +344,14 @@ def donor_swatches(c: fc.Carbin) -> dict[str, tuple[float, float]]:
     return {m: cnt.most_common(1)[0][0] for m, cnt in sw.items()}
 
 
+def _lighting(sh, nrm, pos, lod, mat):
+    """Baked lighting bytes: position-aware when `sh` is an SHModel (see its docstring), plain callable(nrm) otherwise."""
+    try:
+        return sh(nrm, pos, lod, mat)
+    except TypeError:
+        return sh(nrm)
+
+
 def _encode_groups(pieces, offset, bmax, sh, base, tpl_sub):
     """Encode pieces grouped by (LOD, material): -> (vertex byte blocks, new sub-meshes, vertex count). Vertex indexes start at `base`."""
     vbytes, subs = [], []
@@ -303,7 +381,7 @@ def _encode_groups(pieces, offset, bmax, sh, base, tpl_sub):
             uv0 = np.zeros((len(used), 2)) if p.swatch else (p.uv0[used] - u0min) / u0div
             uv1 = (p.uv1[used] - u1min) / u1rng
             tan = uv_tangents(pos, nrm, p.uv1[used], tris)
-            vbytes.append(encode_vertices(pos, nrm, tan, uv0, uv1, offset, bmax, sh(nrm)))
+            vbytes.append(encode_vertices(pos, nrm, tan, uv0, uv1, offset, bmax, _lighting(sh, nrm, pos, lod, mat)))
             idx_all.append(tris + base)
             base += len(used)
         sb = copy.deepcopy(tpl_sub)
@@ -319,6 +397,8 @@ def rebuild_section(c: fc.Carbin, si: int, pieces: list[Piece], sh: SHModel, see
     """Replace section `si`'s geometry with `pieces` (in place) and fix the header draw lists. Sub-meshes are grouped by (LOD, material)."""
     rng = random.Random(seed)
     sec = c.sections[si]
+    if hasattr(sh, "prefer"):
+        sh.prefer = si          # the rebuilt part's own old vertices give the baked lighting back to the same geometry
     placement = capture_placement(c, si)
     pool = pool or pool_name_of(c)
     tpl_sub = sec.subs[0] if sec.subs else next(sb for s in c.sections for sb in s.subs)
