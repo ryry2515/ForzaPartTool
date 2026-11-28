@@ -1,0 +1,42 @@
+name: Bug report
+description: Something in ForzaPartTool does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please do not attach game files (they are copyrighted). Describe them instead.
+  - type: input
+    id: version
+    attributes:
+      label: ForzaPartTool version
+      placeholder: "e.g. 2.4.2 (shown in the window, or in the zip name)"
+    validations:
+      required: true
+  - type: dropdown
+    id: how
+    attributes:
+      label: How are you running it?
+      options:
+        - Windows program (ForzaPartTool.exe)
+        - From source (Python)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Windows version and game source
+      placeholder: "e.g. Windows 11, Xenia, extracted game folder / GoD / .iso"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Include the car name if it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error text
+      description: Use "Copy error" in the window and paste it here.
+      render: text
