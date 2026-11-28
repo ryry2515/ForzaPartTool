@@ -46,6 +46,15 @@
 
 Also: a loading bar while cars load, **Unload car**, and remembered game and DLC folders. Saved settings live in `%APPDATA%\FH1CarbinEditor` (the folder keeps its first name so nothing is lost on upgrade) and never leave your computer.
 
+## Screenshots
+
+<p align="center"><img src="docs/images/screenshot-3d-view.png" alt="The 3D view with an Audi RS4 loaded, the parts list on the left and the part panel on the right" width="100%"></p>
+
+| | |
+|---|---|
+| <img src="docs/images/screenshot-parts-list.png" alt="The parts list filtered to bumper parts, showing only those parts in the 3D view"> | <img src="docs/images/screenshot-edit-in-progress.png" alt="An edit in progress: the wing selected with the move gizmo and a move value typed in"> |
+| Filter the parts list to work on a few parts | Select a part and move it with the gizmo or by numbers |
+
 ## File formats
 
 | Extension | What | Read | Write |
