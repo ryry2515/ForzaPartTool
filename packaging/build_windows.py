@@ -40,7 +40,7 @@ def main():
         args += ["--icon", str(icon)]
     for m in MODULES:
         args += ["--hidden-import", m]
-    for f in ("index.html", "app.js", "library_actions.mjs", "viewer_materials.mjs", "part_tools.mjs", "part_gizmo.mjs", "gizmo_snap.mjs", "editor_workflow.js", "startup_diagnostics.js", "style.css"):
+    for f in ("index.html", "app.js", "library_actions.mjs", "viewer_materials.mjs", "part_tools.mjs", "part_gizmo.mjs", "gizmo_snap.mjs", "cockpit_layer.mjs", "editor_workflow.js", "startup_diagnostics.js", "style.css"):
         args += ["--add-data", f"{ED / f}{sep}."]
     args += ["--add-data", f"{ED / 'vendor'}{sep}vendor"]
     if (ED / "logo.png").is_file():                                          # optional logo shown in the header
