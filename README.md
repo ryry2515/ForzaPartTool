@@ -1,6 +1,4 @@
-<p align="center"><img src="docs/images/logo.png" alt="ForzaPartTool" width="160"></p>
-
-<h1 align="center">ForzaPartTool</h1>
+<p align="center"><img src="docs/images/banner.svg" alt="ForzaPartTool: edit Forza Horizon 1 cars" width="100%"></p>
 
 <p align="center">A Windows desktop app for editing the cars of <b>Forza Horizon 1</b> (Xbox 360, on Xenia or a modded console).<br>
 3D model viewer, part editing, custom models and DLC export, plus Python libraries for the game's file formats.</p>
