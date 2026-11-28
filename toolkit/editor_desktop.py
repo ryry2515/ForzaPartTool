@@ -1,8 +1,32 @@
 """Native Windows host for the local editor. No external browser is launched."""
 from __future__ import annotations
 
+import os
+import sys
 import threading
 from pathlib import Path
+
+
+def unblock_install(root: Path | None = None) -> int:
+    """Remove the 'downloaded from the internet' mark (Zone.Identifier) from the program's own files.
+
+    A zip downloaded in a browser marks every file inside it, and .NET then refuses to load
+    Python.Runtime.dll, so the window cannot open. Returns how many files were unmarked."""
+    if os.name != 'nt':
+        return 0
+    if root is None:
+        if not getattr(sys, 'frozen', False):
+            return 0
+        root = Path(sys.executable).parent
+    count = 0
+    for dirpath, _dirs, files in os.walk(root):
+        for name in files:
+            try:
+                os.remove(os.path.join(dirpath, name) + ':Zone.Identifier')
+                count += 1
+            except OSError:                       # not marked, or not allowed: nothing to do
+                pass
+    return count
 
 
 class DesktopDialogs:
@@ -33,11 +57,12 @@ class DesktopDialogs:
 
 
 def run_desktop(server, url: str, storage: Path):
+    unblock_install()                             # before the window library loads its .NET parts
     import webview
     webview.settings['ALLOW_DOWNLOADS'] = True
     webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = False
     bridge = DesktopDialogs()
-    bridge._window = webview.create_window('ForzaPartTool 2.4.1', url, js_api=bridge,
+    bridge._window = webview.create_window('ForzaPartTool 2.4.2', url, js_api=bridge,
                                           width=1500, height=950, min_size=(1100, 700),
                                           background_color='#101215', text_select=True)
     thread = threading.Thread(target=server.serve_forever, daemon=True, name='FH1 editor API')
