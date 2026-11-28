@@ -1816,7 +1816,12 @@ if __name__ == "__main__":
             log = SETTINGS.parent / "startup-error.log"
             log.parent.mkdir(parents=True, exist_ok=True)
             log.write_text(message, encoding="utf-8")
-            ctypes.windll.user32.MessageBoxW(None, f"The editor could not start.\n\n{message.splitlines()[-1]}\n\nDetails: {log}", "ForzaPartTool", 0x10)
+            hint = ""
+            if "Python.Runtime" in message or "clr_loader" in message:
+                hint = ("\n\nThis usually means Windows blocked the downloaded files. Right-click the zip you downloaded, choose Properties, "
+                        "tick Unblock, and extract it again. Or run in PowerShell:\n"
+                        f"Get-ChildItem '{Path(sys.executable).parent}' -Recurse -File | Unblock-File")
+            ctypes.windll.user32.MessageBoxW(None, f"The editor could not start.\n\n{message.splitlines()[-1]}{hint}\n\nDetails: {log}", "ForzaPartTool", 0x10)
         else:
             traceback.print_exc()
         raise

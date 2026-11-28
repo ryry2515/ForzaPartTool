@@ -1,6 +1,9 @@
-ForzaPartTool 2.4.1
+ForzaPartTool 2.4.2
 
-What is new in 2.4.1:
+What is new in 2.4.2:
+- FIX: "The editor could not start. Failed to resolve Python.Runtime.Loader.Initialize". Windows marks every file of a zip downloaded in a browser as "from the internet" and then refuses to load one of the program's DLLs. The program now removes that mark from its own files when it starts, and if it still cannot start it tells you how to fix it. If you see that error with an older version: right-click the zip, Properties, tick Unblock, then extract it again (or run Get-ChildItem <program folder> -Recurse -File | Unblock-File in PowerShell).
+
+Earlier: what was new in 2.4.1:
 - FIX: shading after importing a model or making a new part. The tool wrote the baked lighting of every imported vertex from one average fit by surface direction, which lost the car's own shading: the stock parts of a car looked washed out or flat after a Replace or Merge (even with an unchanged model), and a new part got a generic guess. Now a vertex that lies on the car's own geometry keeps exactly that vertex's baked lighting (same place, same level of detail, same material, the replaced part's own vertices first), and a vertex on new geometry takes its lighting from the nearby surfaces that face the same way. The average fit is only the last fallback. Measured on a stock model: the average error of the four lighting bytes went from 62 (of 255) to 0.5; a rebuilt Audi RS4 front bumper shows 0 error against the original (it was 45). Checked in the game on an Audi RS4 test pair: the old tool's bumper looked too light, the fixed tool's looked like the original.
 - If you imported a model with an earlier version and the stock parts look wrong, import it again with this version.
 - NOT yet seen in the game for a whole-car import: please tell me how the stock parts look after Replace or Merge.
