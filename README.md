@@ -108,7 +108,7 @@ It starts a local server (only your own computer can reach it) and opens your de
 
 - There is no native **Browse** button: type or paste folder paths into the fields.
 - The check that refuses to write while Xenia is running is skipped.
-- Reading the game's compressed archives uses a pure-Python decoder, which is slower than the Windows fast path. Set `FH_NO_FAST_LZX=1` on Windows to see how much slower on your files.
+- Reading the game's compressed archives uses a pure-Python decoder instead of the Windows fast path. Measured on Windows with `FH_NO_FAST_LZX=1` (which forces the Python decoder) on one 2 MB car model: 0.03 s with the fast path, 0.52 s with the Python decoder, about 17 times slower but still half a second per model (one run, warm cache). A whole-game scan would feel the difference more.
 - Settings are kept in `~/.config/FH1CarbinEditor`.
 
 What has been checked: the test suite runs on macOS in GitHub Actions, and the server was started and served the editor page on macOS 13. Editing real game files on a Mac has not been tried. Running the edited car still happens in Xenia or on your console.
