@@ -2,7 +2,7 @@
 
     python toolkit/carbin_editor/server.py [FILE.carbin] [--game GAME_FOLDER] [--port 8765] [--no-browser]
 
-Normal mode opens a dedicated desktop window. --headless runs only the local API. Everything stays on your computer: the server listens on 127.0.0.1 only.
+Normal mode opens a dedicated desktop window on Windows; on macOS and Linux it serves the editor and opens your default browser. --headless runs only the local API. Everything stays on your computer: the server listens on 127.0.0.1 only.
 Back up a file before you overwrite it; "Save as" never overwrites without making a .bak copy first.
 See toolkit/carbin_editor/README.md for what each tool does and what is untested in the game.
 """
@@ -1837,6 +1837,19 @@ def main():
     url = f"http://127.0.0.1:{server.server_address[1]}/?token={TOKEN}"
     if a.headless:
         print(url, flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.server_close()
+    elif sys.platform != "win32":
+        # The desktop window needs Windows (WebView2). On macOS and Linux serve the editor locally and open it in the
+        # default browser instead. Folders are typed in (there is no native Browse dialog); everything else is the same.
+        import webbrowser
+        print(url, flush=True)
+        print("ForzaPartTool is running. Opening it in your browser; press Ctrl+C here to stop it.", flush=True)
+        webbrowser.open(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:

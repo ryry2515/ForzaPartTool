@@ -17,7 +17,7 @@ This update uses existing upgrade slots. It does not add new upgrade database ro
 A `.carbin` file is a Forza Horizon 1 car model: the body, doors, bumpers, glass, interior and so on, as named parts made of triangles, plus the car's light points and exhaust flame points.
 This editor lets you look at a car in 3D, move and reshape its parts, **drop in your own model (FBX, GLB / glTF or OBJ), drag it into place and add it onto the car**, and save the result either into a **DLC** package or into an **extracted copy of the game**.
 
-The Windows release is a dedicated desktop application with an embedded WebView2 viewport. It uses a Python backend and Three.js internally; no external browser opens. Everything stays on your computer; the backend only listens on `127.0.0.1`. Closing the window stops it. Install source dependencies with `python -m pip install -r packaging/requirements-windows.txt`.
+The Windows release is a dedicated desktop application with an embedded WebView2 viewport. It uses a Python backend and Three.js internally; no external browser opens. Everything stays on your computer; the backend only listens on `127.0.0.1`. Closing the window stops it. On macOS and Linux there is no desktop window: `server.py` serves the editor and opens your default browser (see the main README, "macOS and Linux"). Install source dependencies with `python -m pip install -r packaging/requirements-windows.txt`.
 
 ```
 python toolkit/carbin_editor/server.py                                                    # opens its own desktop window
