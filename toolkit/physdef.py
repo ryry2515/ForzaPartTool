@@ -158,7 +158,7 @@ def patch_maxdata(text: str, spheres: list[dict] | None = None, bbox: dict | Non
             return s
         block = m.group(0)
         for k, v in values.items():
-            block = re.sub(rf'({k}=")[^"]*(")', lambda mm: f'{mm.group(1)}{v:.6f}{mm.group(2)}', block, count=1)
+            block = re.sub(rf'({re.escape(k)}=")[^"]*(")', lambda mm: f'{mm.group(1)}{v:.6f}{mm.group(2)}', block, count=1)
         return s[:m.start()] + block + s[m.end():]
     if misc:
         text = setattrs(r"<Misc [^>]*>", misc, text)
