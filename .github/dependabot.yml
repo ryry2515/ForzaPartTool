@@ -1,0 +1,18 @@
+version: 2
+updates:
+  # Keeps the actions used by the workflows up to date.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+  # Keeps the pinned build tools (PyInstaller, numpy, pywebview) up to date.
+  - package-ecosystem: pip
+    directory: /packaging
+    schedule:
+      interval: monthly
+    groups:
+      build-tools:
+        patterns: ["*"]
