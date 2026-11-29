@@ -95,6 +95,24 @@ To change the real cars you need a writable copy of the game, because a disc ima
 
 Python 3.10+. The libraries need only the standard library and `numpy`; the desktop window needs `pywebview`. three.js is bundled, so the editor works offline. More: `toolkit/carbin_editor/README.md` (editor) and `toolkit/README.md` (libraries and command-line tools).
 
+## macOS and Linux
+
+The Windows download is for Windows, but the editor itself is Python plus a web page, so it runs anywhere Python 3.10 or newer does:
+
+```
+pip install numpy
+python toolkit/carbin_editor/server.py --game "/path/to/extracted/game" --dlc "/path/to/dlc/folder"
+```
+
+It starts a local server (only your own computer can reach it) and opens your default browser. Compared with the Windows window:
+
+- There is no native **Browse** button: type or paste folder paths into the fields.
+- The check that refuses to write while Xenia is running is skipped.
+- Reading the game's compressed archives uses a pure-Python decoder, which is slower than the Windows fast path. Set `FH_NO_FAST_LZX=1` on Windows to see how much slower on your files.
+- Settings are kept in `~/.config/FH1CarbinEditor`.
+
+What has been checked: the test suite runs on macOS in GitHub Actions, and the server was started and served the editor page on macOS 13. Editing real game files on a Mac has not been tried. Running the edited car still happens in Xenia or on your console.
+
 ## Tests
 
 ```
@@ -111,7 +129,7 @@ The Python and JavaScript suites cover the carbin reader/writer, every edit oper
 - New shop upgrades cannot be created yet (existing upgrade slots work). Part names must be plain ASCII without spaces, because the file format only stores them that way.
 - `FOR_F350SuperDuty_08_lod0.carbin` is an empty placeholder in the game and cannot be opened.
 - Forza Horizon 6 cars are not supported yet.
-- Windows only (the desktop window uses WebView2); the libraries and the server run anywhere Python does.
+- The **desktop window is Windows only** (it uses WebView2). On macOS and Linux the editor opens in your browser instead: see [macOS and Linux](#macos-and-linux). The libraries run anywhere Python does.
 
 ## Security
 
