@@ -1,0 +1,4 @@
+name: ForzaPartTool CodeQL config
+# three.js is a bundled third-party library; findings in it are not this project's code.
+paths-ignore:
+  - toolkit/carbin_editor/vendor

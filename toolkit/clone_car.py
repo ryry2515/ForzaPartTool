@@ -71,6 +71,14 @@ def same_length_name(donor: str, taken: set[str]) -> str:
     raise ValueError("no free name")
 
 
+def check_media_name(name: str) -> str:
+    """A media name becomes a folder name in the package and is written into a line of the SQL patch, so it must not
+    hold path separators, quotes, wildcards or control characters. Returns the name."""
+    if not isinstance(name, str) or not name or name != name.strip() or name in (".", "..") or re.search(r"""[\x00-\x1f/\\:*?"<>|']""", name):
+        raise ValueError(f"invalid media name {name!r}: use letters, digits and underscores")
+    return name
+
+
 def clone_car(game: src.BaseGame, donor_media: str, new_media: str, offer: int, packages: list[src.DLCPackage] | None = None,
               new_id: int | None = None, donor_package: src.DLCPackage | None = None, replace_files: dict[str, bytes] | None = None, log=print,
               display_name: str | None = None, short_name: str | None = None, body_overrides: dict | None = None) -> dict:
@@ -78,6 +86,7 @@ def clone_car(game: src.BaseGame, donor_media: str, new_media: str, offer: int, 
     display_name / short_name: the name shown in the Autoshow and garage. They are written into Data_Car as plain text, which the game shows as it is, so no string table is needed
     and nothing clashes with other packs. Without them the copy shows the donor's name.
     body_overrides: {Data_CarBody column: value} written into the new car's body row (wheelbase, track widths, ride heights, bounding box: ModelWheelbase, ModelFrontTrackOuter, ..., PristineBoundingBoxMaxZ)."""
+    check_media_name(new_media)
     packages = packages or []
     donor = src.Donor(donor_media, base=game, package=donor_package) if donor_package else src.Donor(donor_media, base=game)
     if len(new_media) != len(donor_media):
@@ -279,6 +288,7 @@ def replace_car(game: src.BaseGame, donor_media: str, new_media: str, offer: int
     The package ships the car's files under media/cars/<new_media>/ (base files win over a DLC folder of the SAME name, so the folder needs a NEW name:
     that is why MediaName changes). new_media must have the length of donor_media (the name is also patched inside the binary files).
     -> {"files": {path in package: bytes}, "sql": str, "report": {...}}"""
+    check_media_name(new_media)
     packages = packages or []
     donor = src.Donor(donor_media, base=game, package=donor_package) if donor_package else src.Donor(donor_media, base=game)
     if len(new_media) != len(donor_media):
