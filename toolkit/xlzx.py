@@ -222,6 +222,9 @@ def _fast_decompress(blob: bytes, out_size: int, window_bits: int) -> bytes | No
         frames = split_frames(blob)
         if not frames or any(u > 0x8000 for _, u in frames[:-1]) or any(u != 0x8000 for _, u in frames[:-1]):
             return None                                       # CAB LZX wants full 32 KB frames except the last
+        last = out_size - 0x8000 * (len(frames) - 1)          # a short last frame has no size of its own: it is what is left
+        if frames[-1][1] == 0x8000 and 0 < last < 0x8000:
+            frames[-1] = (frames[-1][0], last)
         data = b"".join(struct.pack("<IHH", 0, len(c), u) + c for c, u in frames)
         name = b"a\0"
         coff_files = 36 + 8
@@ -288,8 +291,8 @@ def decompress(blob: bytes, out_size: int, window_bits: int = 17, crc: int | Non
             header_read = True
         while len(out) < target:
             if block_remaining == 0:
-                if block_type == 3 and block_len & 1:
-                    bits.pos += 1  # pad byte after odd-length uncompressed block
+                # No pad byte after an odd-length uncompressed block in this (Xbox) stream: with one, Driver.zip's DriverLOD0.gr2 and hands.GR2
+                # fail mid-way; without it they pass their CRC.
                 block_type = bits.read(3)
                 block_remaining = block_len = (bits.read(16) << 8) | bits.read(8)
                 if block_type == 2:
