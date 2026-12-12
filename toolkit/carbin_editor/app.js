@@ -1415,6 +1415,37 @@ async function renderLook() {
 }
 
 // ---------------------------------------------------------------------------------------------- top bar, tabs, open
+// ---------------------------------------------------------------------------------------------- driver models (media/cars/Driver.zip)
+async function renderDriver() {
+  const box = $('#tab-driver');
+  let d;
+  try { d = await api('/api/driver'); } catch (e) { box.replaceChildren(el('p', { class: 'warn' }, e.message)); return; }
+  box.replaceChildren(
+    el('p', { class: 'muted' }, 'The driver is one archive (media/cars/Driver.zip) shared by every car. Export a driver file as OBJ, change it in Blender (keep the pose, scale and position; the game\'s 16-bit indices allow 65,535 vertices), import the OBJ back, then export the changed driver as priority files. The new model takes its bone weights from the nearest vertex of the file it replaces. Experimental: nobody has seen a replaced driver in the game yet.'),
+    el('div', { class: 'field' }, el('label', {}, 'OBJ folder'), el('input', { id: 'drvOut', value: d.out_dir }),
+      window.pywebview?.api?.choose_path ? el('button', { onclick: async () => { const b = $('#drvOut'); const p = await window.pywebview.api.choose_path('output', b.value); if (p) b.value = p; } }, 'Browse…') : ''));
+  const table = el('table', { class: 'list' }, el('tr', {}, ['file', 'vertices', 'triangles', 'size (x, y, z)', ''].map(t => el('th', {}, t))));
+  for (const f of d.files) {
+    const pick = el('input', { type: 'file', accept: '.obj', hidden: true, onchange: async e => {
+      const file = e.target.files[0]; if (!file) return;
+      try { busy.start('Reading ' + file.name + '…'); const r = await post('/api/driver/replace', { name: f.name, obj: await file.text() }); status(f.name + ' replaced: ' + r.vertices + ' vertices, ' + r.triangles + ' triangles'); renderDriver(); }
+      catch (err) { status(err.message, true); } finally { busy.end(); } } });
+    table.append(el('tr', {}, el('td', {}, f.name + (f.staged ? '  (replaced)' : '')), el('td', {}, f.vertices ?? ''), el('td', {}, f.triangles ?? ''), el('td', {}, f.size ? f.size.join(', ') : f.error || ''),
+      el('td', {}, el('button', { onclick: async () => { try { const r = await post('/api/driver/save_obj', { name: f.name, out_dir: $('#drvOut').value }); status('OBJ written: ' + r.saved); } catch (err) { status(err.message, true); } } }, 'Export OBJ'),
+        el('button', { onclick: () => pick.click() }, 'Import OBJ…'), pick,
+        f.staged ? el('button', { onclick: async () => { await post('/api/driver/discard', { name: f.name }); renderDriver(); } }, 'Undo') : '')));
+  }
+  box.append(table,
+    el('h3', {}, 'Export as priority files'),
+    el('p', { class: 'muted' }, d.staged ? d.staged + ' driver file(s) replaced.' : 'Replace at least one driver file first.'),
+    el('div', { class: 'field' }, el('label', {}, 'offer no.'), el('input', { id: 'drvOffer', type: 'number', value: 9400 })),
+    el('div', { class: 'field' }, el('label', {}, 'format'), el('label', { class: 'chk' }, el('input', { type: 'checkbox', id: 'drv_xenia', checked: true }), ' Xenia folder'), el('label', { class: 'chk' }, el('input', { type: 'checkbox', id: 'drv_stfs' }), ' console package (STFS)')),
+    el('button', { disabled: !d.staged, onclick: async () => {
+      try { busy.start('Building the driver package…'); const r = await post('/api/driver/export', { out_dir: $('#drvOut').value, offer: parseInt($('#drvOffer').value), formats: ['xenia', 'stfs'].filter(x => $('#drv_' + x).checked) });
+        status('Driver exported: ' + (r.folder || r.stfs) + (r.problems.length ? ' (problems: ' + r.problems.join('; ') + ')' : ''), r.problems.length > 0); }
+      catch (err) { status(err.message, true); } finally { busy.end(); } } }, 'Export driver as priority files'));
+}
+
 function setTab(name) {
   if (name !== 'physics') clearPhys();
   if (name !== 'skeleton') clearSkel();
@@ -1423,7 +1454,7 @@ function setTab(name) {
   if (name === 'model' && place.group) activatePlacement();
   if (name === 'part' && st.sel >= 0) partGizmo.select(st.sel);
 }
-for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => { setTab(b.dataset.tab); if (b.dataset.tab === 'look') renderLook(); if (b.dataset.tab === 'archive') renderArchive(); if (b.dataset.tab === 'strings') renderStrings(); if (b.dataset.tab === 'physics') renderPhysics(); if (b.dataset.tab === 'skeleton') renderSkeleton(); if (b.dataset.tab === 'parts') workflow.renderClipboard(); });
+for (const b of document.querySelectorAll('#tabs button')) b.addEventListener('click', () => { setTab(b.dataset.tab); if (b.dataset.tab === 'look') renderLook(); if (b.dataset.tab === 'archive') renderArchive(); if (b.dataset.tab === 'strings') renderStrings(); if (b.dataset.tab === 'physics') renderPhysics(); if (b.dataset.tab === 'skeleton') renderSkeleton(); if (b.dataset.tab === 'driver') renderDriver(); if (b.dataset.tab === 'parts') workflow.renderClipboard(); });
 
 function resetView() {
   st.viewGeneration++;

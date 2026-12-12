@@ -4,6 +4,8 @@ Notes for each release, newest first. The Windows download for each version is o
 
 ## Unreleased
 
+- **Driver tab:** list the driver files of `media/cars/Driver.zip`, export one as OBJ, import your own model back (it takes the bone weights of the nearest vertex of the file it replaces), and export the changed driver as priority files. Experimental: not yet seen in the game.
+- **Driver archive:** the LZX reader now reads every file of `Driver.zip` (two decoder fixes: no pad byte after an odd-length stored block, and a short last frame).
 - **macOS and Linux:** `python toolkit/carbin_editor/server.py` now serves the editor and opens your default browser there (the desktop window stays Windows only). See the README section "macOS and Linux".
 - **CI:** tests run on Linux, Windows and macOS; a Windows build check, CodeQL scanning and Dependabot were added; the Windows zip can be built on GitHub's runners from the Actions tab.
 - Documentation: screenshots, bug report form, contributing guide.

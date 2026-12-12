@@ -41,6 +41,7 @@ import fh1_sources as fsrc  # noqa: E402
 import lsb2  # noqa: E402
 import physdef  # noqa: E402
 import gr2  # noqa: E402
+import driver_models as dm  # noqa: E402
 import gr2_skeleton as gr2s  # noqa: E402
 import xds  # noqa: E402
 import xlzx  # noqa: E402
@@ -519,6 +520,102 @@ def skeleton_edit(a: dict) -> dict:
     out = f.build()
     gr2.read(out)                                                 # must read back
     return {"saved": put_member(name, out, bool(a.get("stage_only")))}
+
+
+# ---------------------------------------------------------------------------------------------- driver models (media/cars/Driver.zip)
+_driver_staged: dict[str, bytes] = {}          # .skinbin member -> replacement bytes, not exported yet
+
+
+def _driver_zip():
+    if not S.lib or not S.lib.game:
+        raise ValueError("Set the game folder first (Open / Save tab)")
+    return S.lib.game_zip(dm.DRIVER_ZIP)
+
+
+def driver_list() -> dict:
+    z = _driver_zip()
+    files = []
+    for n in dm.skinbin_names(z):
+        raw = _driver_staged.get(n) or xlzx.read_member(z, n)
+        try:
+            info = dm.describe(raw)
+        except dm.SkinbinError as e:
+            info = {"error": str(e)}
+        files.append({"name": n, "staged": n in _driver_staged, **info})
+    return {"files": files, "staged": len(_driver_staged), "out_dir": S.output_dir or str(default_out_dir())}
+
+
+def driver_obj(name: str) -> bytes:
+    z = _driver_zip()
+    n = dm.safe_member(z, name)
+    return dm.to_obj(dm.parse(_driver_staged.get(n) or xlzx.read_member(z, n)), n).encode("utf-8")
+
+
+def driver_save_obj(a: dict) -> dict:
+    """Write the OBJ of one driver file into a folder (the file name is the archive's own, so no client path gets in)."""
+    n = dm.safe_member(_driver_zip(), a["name"])
+    folder = Path(a["out_dir"]).expanduser().resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / (Path(n).stem + ".obj")
+    target.write_bytes(driver_obj(n))
+    return {"saved": str(target)}
+
+
+def driver_replace(a: dict) -> dict:
+    z = _driver_zip()
+    n = dm.safe_member(z, a["name"])
+    if not isinstance(a.get("obj"), str):
+        raise ValueError("send the OBJ text")
+    original = xlzx.read_member(z, n)
+    new = dm.replace(original, a["obj"])
+    _driver_staged[n] = new
+    return {"name": n, **dm.describe(new)}
+
+
+def driver_discard(a: dict) -> dict:
+    z = _driver_zip()
+    if a.get("name"):
+        _driver_staged.pop(dm.safe_member(z, a["name"]), None)
+    else:
+        _driver_staged.clear()
+    return {"staged": len(_driver_staged)}
+
+
+def driver_export(a: dict) -> dict:
+    """Package the staged driver files as priority files: the edited Driver.zip at its game path in a `<offer>_pri_100001` folder (experimental)."""
+    z = _driver_zip()
+    if not _driver_staged:
+        raise ValueError("Nothing replaced yet: import a model for at least one driver file")
+    formats = a.get("formats", ["xenia"])
+    if not isinstance(formats, list) or not formats or any(f not in ("xenia", "stfs") for f in formats):
+        raise ValueError("Choose Xenia folder and/or console STFS as an export format")
+    root = Path(a["out_dir"]).expanduser().resolve()
+    offer = int(a["offer"])
+    package_name = dlcb.package_name(offer)
+    targets = ([root / "xenia" / package_name, root / "xenia" / "Headers" / "00000002" / (package_name + ".header")] if "xenia" in formats else [])
+    if "stfs" in formats:
+        targets.append(root / "console" / package_name)
+    for target in targets:
+        if target.exists():
+            raise FileExistsError(f"Export already exists: {target}. Choose a new offer number or output folder.")
+    root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=root, prefix=".fh1-driver-") as temporary:
+        copy = Path(temporary) / "Driver.zip"
+        z.fp.seek(0)
+        with copy.open("wb") as stream:
+            shutil.copyfileobj(z.fp, stream, 1024 * 1024)
+        cl.replace_zip_members(copy, dict(_driver_staged), backup=False)
+        blob = copy.read_bytes()
+    files = dlcb.build_priority_files(offer, {dm.DRIVER_ZIP: blob})
+    display = (a.get("display_name") or "").strip() or "Custom driver (priority files)"
+    out = {"mode": "priority", "game_path": dm.DRIVER_ZIP, "files": len(files), "edited": sorted(_driver_staged), "problems": []}
+    if "xenia" in formats:
+        folder = dlcb.write_xenia_folder(files, str(root), offer, display)
+        out.update({"folder": str(folder), "header": str(root / "xenia" / "Headers" / "00000002" / (folder.name + ".header")),
+                    "problems": dlcb.verify_folder(folder, allow_no_database=True)})
+    if "stfs" in formats:
+        out["stfs"] = str(dlcb.write_stfs(files, root / "console" / package_name, display, f"{dm.DRIVER_ZIP}: priority files"))
+    return out
 
 
 _free_cache: dict = {}
@@ -1577,6 +1674,10 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(look_rows())
                 if u.path == "/api/skeleton":
                     return self._json(skeleton_info())
+                if u.path == "/api/driver":
+                    return self._json(driver_list())
+                if u.path == "/api/driver/obj":
+                    return self._send(200, driver_obj(q["name"]), "text/plain; charset=utf-8")
                 if u.path == "/api/atlas_free":
                     return self._json(atlas_free(float(q["aspect"]) if q.get("aspect") else None, [x for x in (q.get("overwrite") or "").split("|") if x]))
                 if u.path == "/api/member":
@@ -1689,6 +1790,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json({"saved": res})
                 if u.path == "/api/skeleton/edit":
                     return self._json(skeleton_edit(json.loads(body)))
+                if u.path == "/api/driver/save_obj":
+                    return self._json(driver_save_obj(json.loads(body)))
+                if u.path == "/api/driver/replace":
+                    return self._json(driver_replace(json.loads(body)))
+                if u.path == "/api/driver/discard":
+                    return self._json(driver_discard(json.loads(body)))
+                if u.path == "/api/driver/export":
+                    return self._json(driver_export(json.loads(body)))
                 if u.path == "/api/physics/save":
                     return self._json(physics_save(json.loads(body)))
                 if u.path == "/api/physics/body":
