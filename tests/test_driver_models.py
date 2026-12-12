@@ -81,3 +81,22 @@ def test_server_replace_and_priority_export(tmp_path):
     server.driver_discard({})
     with pytest.raises(KeyError):
         server.driver_obj("../evil.skinbin")
+
+
+@needs_game
+def test_two_drivers_group_replaces_the_variants():
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_desktop_settings import server
+    server.set_library(GAME, [])
+    server._driver_staged.clear()
+    d = {x["key"]: x for x in server.driver_list()["drivers"]}
+    assert set(d) == {"driver1", "driver2"}
+    assert d["driver2"]["members"] == ["Driver02.skinbin", "Driver02_left.skinbin", "Driver02_New.skinbin"]
+    obj = server.driver_obj("Driver02.skinbin").decode()
+    one = server.driver_replace({"name": "Driver02.skinbin", "obj": obj})
+    assert one["replaced"] == ["Driver02.skinbin"]
+    res = server.driver_replace({"name": "Driver02.skinbin", "obj": obj, "variants": True})
+    assert res["replaced"] == ["Driver02.skinbin", "Driver02_New.skinbin", "Driver02_left.skinbin"]
+    assert server.driver_list()["drivers"][1]["staged"] is True
+    server.driver_discard({"name": "Driver02.skinbin", "variants": True})
+    assert server._driver_staged == {}

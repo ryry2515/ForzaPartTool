@@ -542,7 +542,12 @@ def driver_list() -> dict:
         except dm.SkinbinError as e:
             info = {"error": str(e)}
         files.append({"name": n, "staged": n in _driver_staged, **info})
-    return {"files": files, "staged": len(_driver_staged), "out_dir": S.output_dir or str(default_out_dir())}
+    have = {f["name"].lower(): f for f in files}
+    drivers = [{"key": d["key"], "label": d["label"], "primary": have[d["primary"].lower()]["name"],
+                "members": [have[m.lower()]["name"] for m in d["members"] if m.lower() in have],
+                "staged": any(have[m.lower()]["staged"] for m in d["members"] if m.lower() in have),
+                **{k: have[d["primary"].lower()].get(k) for k in ("vertices", "triangles", "size")}} for d in dm.DRIVERS if d["primary"].lower() in have]
+    return {"files": files, "drivers": drivers, "staged": len(_driver_staged), "out_dir": S.output_dir or str(default_out_dir())}
 
 
 def driver_obj(name: str) -> bytes:
@@ -566,16 +571,25 @@ def driver_replace(a: dict) -> dict:
     n = dm.safe_member(z, a["name"])
     if not isinstance(a.get("obj"), str):
         raise ValueError("send the OBJ text")
-    original = xlzx.read_member(z, n)
-    new = dm.replace(original, a["obj"])
-    _driver_staged[n] = new
-    return {"name": n, **dm.describe(new)}
+    targets = [n]
+    if a.get("variants"):                                   # the other files of the same driver (pose variants), each skinned from its own original
+        group = next((d for d in dm.DRIVERS if n.lower() in (m.lower() for m in d["members"])), None)
+        if group:
+            have = {x.lower() for x in dm.skinbin_names(z)}
+            targets = [dm.safe_member(z, m) for m in group["members"] if m.lower() in have]
+    staged = {t: dm.replace(xlzx.read_member(z, t), a["obj"]) for t in targets}     # build all first: nothing is staged if one fails
+    _driver_staged.update(staged)
+    return {"name": n, "replaced": sorted(staged), **dm.describe(staged[n])}
 
 
 def driver_discard(a: dict) -> dict:
     z = _driver_zip()
     if a.get("name"):
-        _driver_staged.pop(dm.safe_member(z, a["name"]), None)
+        n = dm.safe_member(z, a["name"])
+        group = next((d for d in dm.DRIVERS if a.get("variants") and n.lower() in (m.lower() for m in d["members"])), None)
+        for m in (group["members"] if group else [n]):
+            for k in [k for k in _driver_staged if k.lower() == m.lower()]:
+                del _driver_staged[k]
     else:
         _driver_staged.clear()
     return {"staged": len(_driver_staged)}
