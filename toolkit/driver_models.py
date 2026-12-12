@@ -16,6 +16,14 @@ from pathlib import Path
 import numpy as np
 
 DRIVER_ZIP = "media/cars/Driver.zip"
+# The two drivers a player sees. The texture of Driver01 is a T-shirt and a bare head; the texture of Driver02 is a leather jacket and a white
+# helmet (the one the multiplayer driver wears). Each also has small pose variants: one model can replace them all, every file keeps its own skinning.
+DRIVERS = [
+    {"key": "driver1", "label": "Driver 1: T-shirt, bare head", "primary": "Driver01.skinbin",
+     "members": ["Driver01.skinbin", "Driver01_left.skinbin", "Driver01-WorkingCorrectSeatbelt.skinbin"]},
+    {"key": "driver2", "label": "Driver 2: leather jacket and helmet (multiplayer)", "primary": "Driver02.skinbin",
+     "members": ["Driver02.skinbin", "Driver02_left.skinbin", "Driver02_New.skinbin"]},
+]
 MAX_VERTICES = 65535
 _HEAD = 40
 _VERT = 36

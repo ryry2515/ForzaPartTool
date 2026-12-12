@@ -1424,6 +1424,20 @@ async function renderDriver() {
     el('p', { class: 'muted' }, 'The driver is one archive (media/cars/Driver.zip) shared by every car. Export a driver file as OBJ, change it in Blender (keep the pose, scale and position; the game\'s 16-bit indices allow 65,535 vertices), import the OBJ back, then export the changed driver as priority files. The new model takes its bone weights from the nearest vertex of the file it replaces. Experimental: nobody has seen a replaced driver in the game yet.'),
     el('div', { class: 'field' }, el('label', {}, 'OBJ folder'), el('input', { id: 'drvOut', value: d.out_dir }),
       window.pywebview?.api?.choose_path ? el('button', { onclick: async () => { const b = $('#drvOut'); const p = await window.pywebview.api.choose_path('output', b.value); if (p) b.value = p; } }, 'Browse…') : ''));
+  box.append(el('h3', {}, 'The two drivers'));
+  for (const dr of d.drivers || []) {
+    const all = el('input', { type: 'checkbox', checked: true });
+    const pick = el('input', { type: 'file', accept: '.obj', hidden: true, onchange: async e => {
+      const file = e.target.files[0]; if (!file) return;
+      try { busy.start('Reading ' + file.name + '…'); const r = await post('/api/driver/replace', { name: dr.primary, obj: await file.text(), variants: all.checked }); status(r.replaced.length + ' driver file(s) replaced: ' + r.replaced.join(', ') + ' (' + r.vertices + ' vertices)'); renderDriver(); }
+      catch (err) { status(err.message, true); } finally { busy.end(); } } });
+    box.append(el('div', { class: 'field' }, el('b', {}, dr.label + (dr.staged ? '  (replaced)' : '')), ' ' + dr.vertices + ' vertices, ' + dr.triangles + ' triangles (' + dr.primary + ')'),
+      el('div', { class: 'field' }, el('button', { onclick: async () => { try { const r = await post('/api/driver/save_obj', { name: dr.primary, out_dir: $('#drvOut').value }); status('OBJ written: ' + r.saved); } catch (err) { status(err.message, true); } } }, 'Export OBJ'),
+        el('button', { onclick: () => pick.click() }, 'Import OBJ…'), pick,
+        el('label', { class: 'chk' }, all, ' also the variants (' + dr.members.filter(m => m !== dr.primary).join(', ') + ')'),
+        dr.staged ? el('button', { onclick: async () => { await post('/api/driver/discard', { name: dr.primary, variants: true }); renderDriver(); } }, 'Undo') : ''));
+  }
+  box.append(el('h3', {}, 'All driver files'));
   const table = el('table', { class: 'list' }, el('tr', {}, ['file', 'vertices', 'triangles', 'size (x, y, z)', ''].map(t => el('th', {}, t))));
   for (const f of d.files) {
     const pick = el('input', { type: 'file', accept: '.obj', hidden: true, onchange: async e => {

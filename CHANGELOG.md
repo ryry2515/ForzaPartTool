@@ -4,6 +4,10 @@ Notes for each release, newest first. The Windows download for each version is o
 
 ## Unreleased
 
+## 2.6.1 (2026-12-12)
+
+- **Driver tab:** the two drivers come first: Driver 1 (T-shirt, bare head) and Driver 2 (leather jacket and helmet, the multiplayer driver). One model can replace a driver and its pose variants (`_left`, `_New`), each keeping its own bone weights.
+
 ## 2.6.0 (2026-12-12)
 
 - **Driver tab:** list the driver files of `media/cars/Driver.zip`, export one as OBJ, import your own model back (it takes the bone weights of the nearest vertex of the file it replaces), and export the changed driver as priority files. Experimental: not yet seen in the game.

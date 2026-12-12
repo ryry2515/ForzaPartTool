@@ -1,6 +1,9 @@
-ForzaPartTool 2.6.0
+ForzaPartTool 2.6.1
 
-What is new in 2.6.0:
+What is new in 2.6.1:
+- CHANGED: the Driver tab starts with the two drivers: Driver 1 (T-shirt, bare head) and Driver 2 (leather jacket and helmet, the multiplayer driver). One imported model can replace a driver and its pose variants (_left, _New). Still NOT seen in the game.
+
+Earlier: what was new in 2.6.0:
 - NEW: Driver tab. Lists the driver files of media/cars/Driver.zip (shared by every car), exports one as OBJ, imports your own model back (bone weights are copied from the nearest vertex of the file it replaces), and exports the changed driver as priority files. NOT yet seen in the game: please tell me whether the new driver shows up. The driver meshes of the DriverLOD and hands files (Granny format) cannot be replaced yet.
 
 Earlier: what was new in 2.5.0:
