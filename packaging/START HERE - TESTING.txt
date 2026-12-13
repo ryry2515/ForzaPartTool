@@ -1,6 +1,9 @@
-ForzaPartTool 2.6.1
+ForzaPartTool 2.7.0
 
-What is new in 2.6.1:
+What is new in 2.7.0:
+- NEW: the Driver tab also replaces the driver textures (export and import PNG, same size) and moves skeleton bones; all of it goes out together as priority files. Still NOT seen in the game.
+
+Earlier: what was new in 2.6.1:
 - CHANGED: the Driver tab starts with the two drivers: Driver 1 (T-shirt, bare head) and Driver 2 (leather jacket and helmet, the multiplayer driver). One imported model can replace a driver and its pose variants (_left, _New). Still NOT seen in the game.
 
 Earlier: what was new in 2.6.0:

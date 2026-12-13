@@ -2,7 +2,7 @@
 
 Notes for each release, newest first. The Windows download for each version is on the [Releases page](https://github.com/ryry2515/ForzaPartTool/releases).
 
-## Unreleased
+## 2.7.0 (2026-12-13)
 
 - **Driver tab: textures and skeleton.** A custom driver needs all three. Export any driver texture (`Driver01_D`, `Driver02_D`, ...) as PNG and import it back at the same size; move bones of the DriverLOD skeletons (each file has a 1-bone root and a 69-bone body skeleton); everything goes out together in the same priority-file package. Two-channel normal maps (13 textures) and `hands.GR2` are not supported yet.
 
