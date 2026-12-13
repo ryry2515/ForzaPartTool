@@ -1418,8 +1418,8 @@ async function renderLook() {
 // ---------------------------------------------------------------------------------------------- driver models (media/cars/Driver.zip)
 async function renderDriver() {
   const box = $('#tab-driver');
-  let d;
-  try { d = await api('/api/driver'); } catch (e) { box.replaceChildren(el('p', { class: 'warn' }, e.message)); return; }
+  let d, tx, sk;
+  try { d = await api('/api/driver'); tx = await api('/api/driver/textures'); sk = await api('/api/driver/skeleton'); } catch (e) { box.replaceChildren(el('p', { class: 'warn' }, e.message)); return; }
   box.replaceChildren(
     el('p', { class: 'muted' }, 'The driver is one archive (media/cars/Driver.zip) shared by every car. Export a driver file as OBJ, change it in Blender (keep the pose, scale and position; the game\'s 16-bit indices allow 65,535 vertices), import the OBJ back, then export the changed driver as priority files. The new model takes its bone weights from the nearest vertex of the file it replaces. Experimental: nobody has seen a replaced driver in the game yet.'),
     el('div', { class: 'field' }, el('label', {}, 'OBJ folder'), el('input', { id: 'drvOut', value: d.out_dir }),
@@ -1449,7 +1449,44 @@ async function renderDriver() {
         el('button', { onclick: () => pick.click() }, 'Import OBJ…'), pick,
         f.staged ? el('button', { onclick: async () => { await post('/api/driver/discard', { name: f.name }); renderDriver(); } }, 'Undo') : '')));
   }
+  const png2rgba = async file => { const bmp = await createImageBitmap(file); const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const ctx = c.getContext('2d'); ctx.drawImage(bmp, 0, 0); const px = ctx.getImageData(0, 0, c.width, c.height).data; let bin = ''; for (let i = 0; i < px.length; i += 0x8000) bin += String.fromCharCode.apply(null, px.subarray(i, i + 0x8000));
+    return { w: c.width, h: c.height, rgba: btoa(bin) }; };
+  const texTable = el('table', { class: 'list' }, el('tr', {}, ['texture', 'size', ''].map(t => el('th', {}, t))));
+  for (const t of tx.textures) {
+    const pick = el('input', { type: 'file', accept: '.png,image/png', hidden: true, onchange: async e => {
+      const file = e.target.files[0]; if (!file) return;
+      try { busy.start('Reading ' + file.name + '…'); const im = await png2rgba(file); await post('/api/driver/texture/replace', { name: t.name, ...im }); status(t.name + ' replaced'); renderDriver(); }
+      catch (err) { status(err.message, true); } finally { busy.end(); } } });
+    texTable.append(el('tr', {}, el('td', {}, t.name + (t.staged ? '  (replaced)' : '')), el('td', {}, t.supported ? t.w + ' x ' + t.h : 'not supported yet'),
+      el('td', {}, t.supported ? [el('button', { onclick: async () => { try { const r = await post('/api/driver/texture/save_png', { name: t.name, out_dir: $('#drvOut').value }); status('PNG written: ' + r.saved); } catch (err) { status(err.message, true); } } }, 'Export PNG'),
+        el('button', { onclick: () => pick.click() }, 'Import PNG…'), pick, t.staged ? el('button', { onclick: async () => { await post('/api/driver/discard', { name: t.name }); renderDriver(); } }, 'Undo') : ''] : '')));
+  }
+  const skBox = el('div', {});
+  const skPick = el('select', {}, el('option', { value: '' }, 'choose a .gr2 file'), ...sk.files.map(f => el('option', { value: f.name }, f.name + (f.staged ? ' (changed)' : ''))));
+  const skBody = el('div', {});
+  skPick.onchange = async () => {
+    skBody.replaceChildren(); if (!skPick.value) return;
+    let f; try { busy.start('Reading ' + skPick.value + '…'); f = await api('/api/driver/skeleton/file?name=' + encodeURIComponent(skPick.value)); } catch (err) { status(err.message, true); return; } finally { busy.end(); }
+    if (f.error || !f.skeletons.length) { skBody.append(el('p', { class: 'muted' }, f.name + ': ' + (f.error ? 'cannot be read yet (' + f.error + ')' : 'no skeleton'))); return; }
+    const si = el('select', {}, f.skeletons.map((s, i) => el('option', { value: i }, s.name + ' (' + s.bones.length + ' bones)')));
+    si.value = String(f.skeletons.length - 1);
+    const bs = el('select', {}); const tin = [0, 1, 2].map(() => el('input', { type: 'number', step: 0.01 }));
+    const pick = () => { const b = f.skeletons[si.value].bones[bs.value || 0]; if (b) tin.forEach((x, i) => { x.value = b.t[i]; }); };
+    const fill = () => { bs.replaceChildren(...f.skeletons[si.value].bones.map(b => el('option', { value: b.index }, b.index + ' ' + b.name))); pick(); };
+    si.onchange = fill; bs.onchange = pick; fill();
+    skBody.append(el('div', { class: 'field' }, si, bs, ' position ', ...tin,
+      el('button', { onclick: async () => { try { await post('/api/driver/skeleton/edit', { file: f.name, op: 'bone', skeleton: parseInt(si.value), bone: parseInt(bs.value), t: tin.map(x => parseFloat(x.value)) }); status(f.name + ': bone moved (3ds Max units, 20 per metre)'); renderDriver(); } catch (err) { status(err.message, true); } } }, 'Set bone position'),
+      f.staged ? el('button', { onclick: async () => { await post('/api/driver/discard', { name: f.name }); renderDriver(); } }, 'Undo') : ''));
+  };
+  skBox.append(skPick, skBody);
   box.append(table,
+    el('h3', {}, 'Textures'),
+    el('p', { class: 'muted' }, 'Export a texture as PNG, paint it, import it back at the same size. The texture of Driver 2 is Driver02_D.xds, of Driver 1 Driver01_D.xds. Two-channel normal maps are not supported yet.'),
+    texTable,
+    el('h3', {}, 'Skeleton'),
+    el('p', { class: 'muted' }, 'The bones the models are skinned to (the DriverLOD files; each file has a one-bone root and a 69-bone body skeleton). Move a bone to fit a model with other proportions. hands.GR2 cannot be read yet.'),
+    skBox,
     el('h3', {}, 'Export as priority files'),
     el('p', { class: 'muted' }, d.staged ? d.staged + ' driver file(s) replaced.' : 'Replace at least one driver file first.'),
     el('div', { class: 'field' }, el('label', {}, 'offer no.'), el('input', { id: 'drvOffer', type: 'number', value: 9400 })),

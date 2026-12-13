@@ -184,3 +184,12 @@ def safe_member(zf, name: str) -> str:
         if n.lower() == str(name).lower():
             return n
     raise KeyError(f"{name} is not a .skinbin of the driver archive")
+
+
+def any_member(zf, name: str, suffixes: tuple[str, ...]) -> str:
+    """The archive's own spelling of `name`, only for a member of the driver archive with one of `suffixes` (no paths from the client)."""
+    low = str(name).lower()
+    for n in zf.namelist():
+        if n.lower() == low and n.lower().endswith(suffixes):
+            return n
+    raise KeyError(f"{name} is not a {'/'.join(suffixes)} file of the driver archive")
