@@ -585,7 +585,7 @@ def driver_replace(a: dict) -> dict:
 def driver_discard(a: dict) -> dict:
     z = _driver_zip()
     if a.get("name"):
-        n = dm.safe_member(z, a["name"])
+        n = dm.any_member(z, a["name"], (".skinbin", ".xds", ".gr2"))
         group = next((d for d in dm.DRIVERS if a.get("variants") and n.lower() in (m.lower() for m in d["members"])), None)
         for m in (group["members"] if group else [n]):
             for k in [k for k in _driver_staged if k.lower() == m.lower()]:
@@ -595,11 +595,88 @@ def driver_discard(a: dict) -> dict:
     return {"staged": len(_driver_staged)}
 
 
+# ---- driver textures (.xds) and skeleton (.gr2): the model, its textures and its skeleton go together
+def driver_textures() -> dict:
+    z = _driver_zip()
+    out = []
+    for n in sorted(x for x in z.namelist() if x.lower().endswith(".xds")):
+        raw = _driver_staged.get(n) or xlzx.read_member(z, n)
+        try:
+            inf = xds.info(raw)
+            xds.decode(raw)
+            out.append({"name": n, "w": inf["w"], "h": inf["h"], "staged": n in _driver_staged, "supported": True})
+        except Exception as e:                        # noqa: BLE001 (two-channel normal maps are not supported by xds.py yet)
+            out.append({"name": n, "supported": False, "error": str(e)[:80], "staged": n in _driver_staged})
+    return {"textures": out}
+
+
+def driver_texture_save_png(a: dict) -> dict:
+    z = _driver_zip()
+    n = dm.any_member(z, a["name"], (".xds",))
+    folder = Path(a["out_dir"]).expanduser().resolve()
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / (Path(n).stem + ".png")
+    target.write_bytes(xds.png_bytes(xds.decode(_driver_staged.get(n) or xlzx.read_member(z, n))))
+    return {"saved": str(target)}
+
+
+def driver_texture_replace(a: dict) -> dict:
+    z = _driver_zip()
+    n = dm.any_member(z, a["name"], (".xds",))
+    tpl = xlzx.read_member(z, n)
+    inf = xds.info(tpl)
+    w, h = int(a["w"]), int(a["h"])
+    if (w, h) != (inf["w"], inf["h"]):
+        raise ValueError(f"image is {w}x{h} but the texture is {inf['w']}x{inf['h']}")
+    rgba = np.frombuffer(base64.b64decode(a["rgba"]), np.uint8)
+    if rgba.size != w * h * 4:
+        raise ValueError("the image data does not match its size")
+    _driver_staged[n] = xds.encode_like(tpl, rgba.reshape(h, w, 4))
+    return {"name": n, "staged": len(_driver_staged)}
+
+
+def driver_skeleton() -> dict:
+    """The .gr2 files of the driver archive (names only: reading them all takes seconds; one file is read by driver_skeleton_file)."""
+    z = _driver_zip()
+    return {"files": [{"name": n, "staged": n in _driver_staged} for n in sorted(x for x in z.namelist() if x.lower().endswith(".gr2"))]}
+
+
+def driver_skeleton_file(name: str) -> dict:
+    z = _driver_zip()
+    n = dm.any_member(z, name, (".gr2",))
+    try:
+        f = gr2.read(_driver_staged.get(n) or xlzx.read_member(z, n))
+    except Exception as e:                            # noqa: BLE001  (hands.GR2 uses a 32-bit layout this reader does not know yet)
+        return {"name": n, "staged": n in _driver_staged, "skeletons": [], "animations": [], "error": str(e)[:100]}
+    root = f.root()
+    return {"name": n, "staged": n in _driver_staged, "skeletons": [{"name": sk["Name"][1], "bones": gr2s.bones(f, i)} for i, sk in enumerate(root["Skeletons"][1])],
+            "animations": gr2s.animations(f) if root["Animations"][1] else []}
+
+
+def driver_skeleton_edit(a: dict) -> dict:
+    z = _driver_zip()
+    n = dm.any_member(z, a["file"], (".gr2",))
+    f = gr2.read(_driver_staged.get(n) or xlzx.read_member(z, n))
+    if a.get("op") == "bone":
+        gr2s.set_bone(f, int(a["bone"]), t=a.get("t"), rotate_deg=a.get("rotate_deg"), skeleton=int(a.get("skeleton", 0)))
+    elif a.get("op") == "speed":
+        gr2s.scale_time(f, float(a["factor"]))
+    else:
+        raise ValueError("unknown op")
+    try:
+        out = f.build()
+    except Exception as e:                            # noqa: BLE001
+        raise ValueError(f"{n} cannot be written back yet ({e})") from None
+    gr2.read(out)                                     # must read back
+    _driver_staged[n] = out
+    return {"saved": n, "staged": len(_driver_staged)}
+
+
 def driver_export(a: dict) -> dict:
     """Package the staged driver files as priority files: the edited Driver.zip at its game path in a `<offer>_pri_100001` folder (experimental)."""
     z = _driver_zip()
     if not _driver_staged:
-        raise ValueError("Nothing replaced yet: import a model for at least one driver file")
+        raise ValueError("Nothing replaced yet: import a model, a texture or a skeleton change first")
     formats = a.get("formats", ["xenia"])
     if not isinstance(formats, list) or not formats or any(f not in ("xenia", "stfs") for f in formats):
         raise ValueError("Choose Xenia folder and/or console STFS as an export format")
@@ -1690,6 +1767,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(skeleton_info())
                 if u.path == "/api/driver":
                     return self._json(driver_list())
+                if u.path == "/api/driver/textures":
+                    return self._json(driver_textures())
+                if u.path == "/api/driver/skeleton":
+                    return self._json(driver_skeleton())
+                if u.path == "/api/driver/skeleton/file":
+                    return self._json(driver_skeleton_file(q["name"]))
                 if u.path == "/api/driver/obj":
                     return self._send(200, driver_obj(q["name"]), "text/plain; charset=utf-8")
                 if u.path == "/api/atlas_free":
@@ -1806,6 +1889,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(skeleton_edit(json.loads(body)))
                 if u.path == "/api/driver/save_obj":
                     return self._json(driver_save_obj(json.loads(body)))
+                if u.path == "/api/driver/texture/save_png":
+                    return self._json(driver_texture_save_png(json.loads(body)))
+                if u.path == "/api/driver/texture/replace":
+                    return self._json(driver_texture_replace(json.loads(body)))
+                if u.path == "/api/driver/skeleton/edit":
+                    return self._json(driver_skeleton_edit(json.loads(body)))
                 if u.path == "/api/driver/replace":
                     return self._json(driver_replace(json.loads(body)))
                 if u.path == "/api/driver/discard":

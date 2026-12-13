@@ -82,9 +82,9 @@ def _worlds(bones) -> list[np.ndarray]:
     return out
 
 
-def bones(f: gr2.Gr2) -> list[dict]:
+def bones(f: gr2.Gr2, skeleton: int = 0) -> list[dict]:
     """The skeleton's bones: name, parent index, local translation / rotation (x, y, z, w) and world position (max units)."""
-    bs = skeleton_of(f)["Bones"][1]
+    bs = skeleton_of(f, skeleton)["Bones"][1]
     W = _worlds(bs)
     out = []
     for i, b in enumerate(bs):
@@ -94,9 +94,9 @@ def bones(f: gr2.Gr2) -> list[dict]:
     return out
 
 
-def set_bone(f: gr2.Gr2, index: int, t=None, rotate_deg=None) -> None:
+def set_bone(f: gr2.Gr2, index: int, t=None, rotate_deg=None, skeleton: int = 0) -> None:
     """Set a bone's local translation `t` (max units) and/or turn it by `rotate_deg` (x, y, z degrees, in the bone's own frame), then rewrite the InverseWorldTransform of the bone and all its descendants."""
-    bs = skeleton_of(f)["Bones"][1]
+    bs = skeleton_of(f, skeleton)["Bones"][1]
     if not 0 <= index < len(bs):
         raise IndexError("no such bone")
     if t is None and not (rotate_deg is not None and any(rotate_deg)):
@@ -107,7 +107,7 @@ def set_bone(f: gr2.Gr2, index: int, t=None, rotate_deg=None) -> None:
     if rotate_deg is not None and any(rotate_deg):
         R = _euler_m(rotate_deg) @ _q2m(tr["q"])
         struct.pack_into("<4f", f.data, at + 16, *_m2q(R))
-    bs = skeleton_of(f)["Bones"][1]                          # re-read the edited values
+    bs = skeleton_of(f, skeleton)["Bones"][1]                # re-read the edited values
     W = _worlds(bs)
     kids = {index}
     for i, b in enumerate(bs):                               # parents come before their children

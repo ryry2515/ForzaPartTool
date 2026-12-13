@@ -100,3 +100,41 @@ def test_two_drivers_group_replaces_the_variants():
     assert server.driver_list()["drivers"][1]["staged"] is True
     server.driver_discard({"name": "Driver02.skinbin", "variants": True})
     assert server._driver_staged == {}
+
+
+@needs_game
+def test_driver_textures_and_skeleton_are_replaced_and_packaged(tmp_path):
+    import base64
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from test_desktop_settings import server
+    import xds
+    server.set_library(GAME, [])
+    server._driver_staged.clear()
+    tex = {t["name"]: t for t in server.driver_textures()["textures"]}
+    assert "Driver02_D.xds" in tex and tex["Driver02_D.xds"]["supported"]
+    assert sum(1 for t in tex.values() if not t["supported"]) == 13
+    t = tex["Driver02_D.xds"]
+    rgba = np.zeros((t["h"], t["w"], 4), np.uint8); rgba[..., 0] = 200; rgba[..., 3] = 255
+    server.driver_texture_replace({"name": "Driver02_D.xds", "w": t["w"], "h": t["h"], "rgba": base64.b64encode(rgba.tobytes()).decode()})
+    with pytest.raises(ValueError):
+        server.driver_texture_replace({"name": "Driver02_D.xds", "w": 4, "h": 4, "rgba": base64.b64encode(bytes(64)).decode()})
+    png = server.driver_texture_save_png({"name": "Driver02_D.xds", "out_dir": str(tmp_path / "png")})
+    assert Path(png["saved"]).read_bytes()[:4] == b"\x89PNG"
+    names = [f["name"] for f in server.driver_skeleton()["files"]]
+    assert "DriverLOD0.gr2" in names and "hands.GR2" in names
+    sk = {n: server.driver_skeleton_file(n) for n in ("DriverLOD0.gr2", "hands.GR2")}
+    assert [len(x["bones"]) for x in sk["DriverLOD0.gr2"]["skeletons"]] == [1, 69]
+    assert "error" in sk["hands.GR2"]                      # the 32-bit Granny layout cannot be read by FPT's reader yet
+    before = [b["t"] for b in sk["DriverLOD0.gr2"]["skeletons"][1]["bones"]]
+    server.driver_skeleton_edit({"file": "DriverLOD0.gr2", "op": "bone", "skeleton": 1, "bone": 1, "t": [1.0, 2.0, 3.0]})
+    after = server.driver_skeleton_file("DriverLOD0.gr2")["skeletons"][1]["bones"]
+    assert after[1]["t"] == [1.0, 2.0, 3.0] and after[2]["t"] == before[2]
+    with pytest.raises(KeyError):
+        server.driver_skeleton_edit({"file": "../x.gr2", "op": "speed", "factor": 1})
+    out = server.driver_export({"out_dir": str(tmp_path / "pkg"), "offer": 935802, "formats": ["xenia"]})
+    assert out["problems"] == [] and set(out["edited"]) == {"Driver02_D.xds", "DriverLOD0.gr2"}
+    zips = list(Path(out["folder"]).rglob("*.zip"))
+    with zipfile.ZipFile(zips[0]) as zf:
+        back = xds.decode(xlzx.read_member(zf, "Driver02_D.xds"))
+        assert int(back[..., 0].mean()) > 150
+    server.driver_discard({})

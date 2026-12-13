@@ -4,6 +4,8 @@ Notes for each release, newest first. The Windows download for each version is o
 
 ## Unreleased
 
+- **Driver tab: textures and skeleton.** A custom driver needs all three. Export any driver texture (`Driver01_D`, `Driver02_D`, ...) as PNG and import it back at the same size; move bones of the DriverLOD skeletons (each file has a 1-bone root and a 69-bone body skeleton); everything goes out together in the same priority-file package. Two-channel normal maps (13 textures) and `hands.GR2` are not supported yet.
+
 ## 2.6.1 (2026-12-12)
 
 - **Driver tab:** the two drivers come first: Driver 1 (T-shirt, bare head) and Driver 2 (leather jacket and helmet, the multiplayer driver). One model can replace a driver and its pose variants (`_left`, `_New`), each keeping its own bone weights.
