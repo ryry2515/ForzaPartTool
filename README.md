@@ -80,7 +80,7 @@ Requirements: Windows 10/11 and the Microsoft Edge **WebView2 Runtime** (already
 3. **Settings:** choose your FH1 game (folder, `.iso` or GoD container) and, for Xenia, your DLC folder (`...\4D5309C9\00000002`). Press *Save paths & load cars*.
 4. **Cars:** right-click a car → *Import*, then edit. The program is built from this source with `packaging/build_windows.py`; the release page lists the SHA-256 of the zip.
 
-Windows may warn about an unrecognised app because the exe is not code-signed.
+Windows may show **"Windows protected your PC"** because the program is not code-signed (a signing certificate costs money). Click **More info**, then **Run anyway**. To be sure the file is the real one, compare its SHA-256 with the `.sha256` file on the Releases page.
 
 ## Building from source
 
